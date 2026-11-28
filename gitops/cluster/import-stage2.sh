@@ -33,6 +33,25 @@ if [[ -f $app/Dockerfile ]]; then
 else
   IMAGE_TAG="$tag" docker compose -f "$app/docker-compose.yml" build "${compose_targets[@]}"
 fi
+if command -v cygpath >/dev/null 2>&1; then
+  archive=$(mktemp)
+  trap 'rm -f "$archive"' EXIT
+  platform=$(docker version --format 'linux/{{.Server.Arch}}')
+  images=()
+  for service in "${services[@]}"; do
+    source="hostel-complaint-system-$service:$tag"
+    [[ $service != cronjobs ]] || source="hostel-complaint-system/cronjobs:$tag"
+    target="ghcr.io/$org/$service:$tag"
+    docker tag "$source" "$target"
+    images+=("$target")
+  done
+  docker image save --platform "$platform" -o "$(cygpath -w "$archive")" "${images[@]}"
+  for node in k3d-hostel-agent-0 k3d-hostel-agent-1; do
+    docker exec -i "$node" ctr -n k8s.io images import --platform "$platform" - < "$archive"
+  done
+  exit 0
+fi
+
 registry="hostel-image-import-$$"
 config=$(mktemp -d)
 push_tags=()

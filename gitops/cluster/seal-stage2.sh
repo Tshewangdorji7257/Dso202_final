@@ -31,7 +31,9 @@ kubeseal --context k3d-hostel --controller-name sealed-secrets-controller \
       password=$(openssl rand -hex 24)
       printf 'PGPASSWORD=%s\nDATABASE_URL=postgresql://%s:%s@postgres:5432/hostel\n' \
         "$password" "$role" "$password" |
-        k create secret generic "$name-db" --from-env-file=/dev/stdin --dry-run=client -o json | seal
+        jq -Rn --arg name "$name-db" '
+          {apiVersion:"v1",kind:"Secret",metadata:{name:$name,namespace:"hostel"},
+           stringData:([inputs | capture("^(?<key>[^=]+)=(?<value>.*)$")] | from_entries)}' | seal
     fi
   done
 } | jq -s '{sealedSecrets:{items:from_entries}}' > "$tmp/values.json"

@@ -66,7 +66,7 @@ Use `/ready` for the GHCR contract image. The login check prints `true` when the
 
 ## Stage 2 · all services, ingress, network isolation, and scheduled jobs
 
-Use the native Docker daemon if that is where you created Stage 1. The commands below extend the existing `k3d-hostel` cluster and preserve its PostgreSQL volume.
+Use the same Docker daemon as Stage 1. On Windows, run the scripts in Git Bash with kubeseal on PATH, and omit the Linux socket export and Linux kubeseal download below. The commands preserve the PostgreSQL volume.
 
 ```bash
 export DOCKER_HOST=unix:///var/run/docker.sock
@@ -78,7 +78,7 @@ SEAL_BIN=$(mktemp -d)
 curl -fsSL "$SEAL_RELEASE/kubeseal-$SEAL_VERSION-linux-amd64.tar.gz" |
   tar -xz -C "$SEAL_BIN" kubeseal
 export PATH="$SEAL_BIN:$PATH"
-kubectl --context k3d-hostel apply -f "$SEAL_RELEASE/controller.yaml"
+kubectl --context k3d-hostel apply -f monitoring/manifests/sealed-secrets/controller.yaml
 kubectl --context k3d-hostel -n kube-system rollout status deployment/sealed-secrets-controller --timeout=300s
 
 ./cluster/import-stage2.sh
@@ -86,7 +86,7 @@ kubectl --context k3d-hostel -n kube-system rollout status deployment/sealed-sec
 ./cluster/deploy-stage2.sh
 ```
 
-The import script uses `SVC` when the app checkout provides a root Dockerfile, and builds from the service-specific Compose Dockerfiles in this checkout. It loads the images through a temporary loopback registry and verifies their tags on both workers. Set `HOSTEL_GHCR_ORG` and `HOSTEL_IMAGE_TAG` for another image namespace or tag. If matching public GHCR images already exist and implement the specified environment and probe contract, skip the import and use `HOSTEL_USE_GHCR=1 ./cluster/deploy-stage2.sh` with those variables.
+The import script uses `SVC` when the app checkout provides a root Dockerfile and falls back to the service-specific Compose Dockerfiles otherwise. On Windows, it imports a single-platform archive into both workers. On Linux, it uses a temporary loopback registry and verifies the tags on both workers. Set `HOSTEL_GHCR_ORG` and `HOSTEL_IMAGE_TAG` for another image namespace or tag. If matching public GHCR images already exist and implement the specified environment and probe contract, skip the import and use `HOSTEL_USE_GHCR=1 ./cluster/deploy-stage2.sh` with those variables.
 
 The local overlays cover the checkout's `PG*` variables and probe paths, assignment's direct PostgreSQL access, the complaint-to-user and feedback-to-complaint calls, and the separate CronJob JS entry points. The generic chart keeps the requested contract. Only the frontend has an ingress route. The two schedules use Asia/Thimphu, with escalation every 30 minutes and the report at 20:00.
 
@@ -109,7 +109,7 @@ kubectl --context k3d-hostel -n hostel get sealedsecrets
 
 ```bash
 kubectl --context k3d-hostel -n hostel get pods,svc,ingress,cronjob,pvc -o wide
-HOSTEL_BASE_URL=http://127.0.0.1:18082 HOSTEL_VERIFY_JOBS=1 ./cluster/verify-stage2.sh
+HOSTEL_BASE_URL="http://$(docker port k3d-hostel-serverlb 80/tcp)" HOSTEL_VERIFY_JOBS=1 ./cluster/verify-stage2.sh
 ```
 
 Use port 8080 on a cluster created without a host-port override. The verifier checks the frontend, login, complaint reads, and that frontend can reach the gateway but cannot bypass it to reach login. With the jobs flag, it runs both CronJobs on demand and removes the test Job objects. A normal daily summary is saved in PostgreSQL.

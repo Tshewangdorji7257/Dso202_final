@@ -17,7 +17,11 @@ fi
 for name in hostel-jwt postgres-bootstrap login-db; do
   k annotate secret "$name" sealedsecrets.bitnami.com/managed=true --overwrite
 done
-h upgrade --install platform "$root/charts/platform" --set-file "postgres.initSQL=$app/db/init.sql" \
+init_sql="$app/db/init.sql"
+if command -v cygpath >/dev/null 2>&1; then
+  init_sql=$(cygpath -m "$init_sql")
+fi
+h upgrade --install platform "$root/charts/platform" --set-file "postgres.initSQL=$init_sql" \
   -f "$sealed" "${local_platform[@]}" --set stage2.enabled=true \
   --set-string "cronjobs.image=ghcr.io/$org/cronjobs:$tag" --wait --timeout 6m
 k wait --for=condition=Synced sealedsecret --all --timeout=180s
