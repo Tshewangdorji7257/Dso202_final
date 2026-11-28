@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hostel-platform
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/YOUR_ORG/hostel-gitops.git
+    targetRevision: main
+    path: charts/platform
+    helm:
+      releaseName: platform
+      valueFiles:
+        - ../../cluster/platform-local.yaml
+        - ../../cluster/gitops-platform.yaml
+        - ../../secrets/stage2.values.json
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: hostel
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    syncOptions: [PruneLast=true]

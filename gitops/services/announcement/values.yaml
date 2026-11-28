@@ -1,0 +1,11 @@
+name: announcement
+image:
+  repository: ghcr.io/hostel-demo/announcement
+  tag: "91b0fea"
+replicas: 1
+usesDatabase: true
+autoscaling:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 4
+  cpuTarget: 70

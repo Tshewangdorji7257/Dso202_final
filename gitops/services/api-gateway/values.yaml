@@ -1,0 +1,11 @@
+name: api-gateway
+image:
+  repository: ghcr.io/hostel-demo/api-gateway
+  tag: "91b0fea"
+replicas: 2
+usesDatabase: false
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  customMetric: {name: http_requests_per_second, averageValue: "25"}

@@ -1,0 +1,11 @@
+probes:
+  readiness: /readyz
+  liveness: /healthz
+otelEndpoint: ""
+env:
+  PGHOST: postgres
+  PGDATABASE: hostel
+  PGUSER: svc_complaint
+  USER_URL: http://user:3000
+secretEnv:
+  PGPASSWORD: {name: complaint-db, key: PGPASSWORD}

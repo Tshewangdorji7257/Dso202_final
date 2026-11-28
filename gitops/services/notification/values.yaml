@@ -1,0 +1,11 @@
+name: notification
+image:
+  repository: ghcr.io/hostel-demo/notification
+  tag: "91b0fea"
+replicas: 2
+usesDatabase: true
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 8
+  customMetric: {name: http_requests_per_second, averageValue: "20"}

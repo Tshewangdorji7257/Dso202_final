@@ -1,0 +1,19 @@
+probes:
+  readiness: /readyz
+  liveness: /healthz
+otelEndpoint: ""
+env:
+  ANNOUNCEMENT_URL: http://announcement:3000
+  ASSIGNMENT_URL: http://assignment:3000
+  CATEGORY_URL: http://category:3000
+  COMPLAINT_URL: http://complaint:3000
+  FEEDBACK_URL: http://feedback:3000
+  HOSTEL_URL: http://hostel:3000
+  LOGIN_URL: http://login:3000
+  NOTIFICATION_URL: http://notification:3000
+  PRIORITY_URL: http://priority:3000
+  REGISTER_URL: http://register:3000
+  REPORT_URL: http://report:3000
+  STAFF_URL: http://staff:3000
+  STATUS_URL: http://status:3000
+  USER_URL: http://user:3000

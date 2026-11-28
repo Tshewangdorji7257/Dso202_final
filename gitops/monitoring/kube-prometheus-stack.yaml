@@ -1,0 +1,32 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hostel-kube-prometheus-stack
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: default
+  sources:
+    - repoURL: ghcr.io/prometheus-community/charts
+      chart: kube-prometheus-stack
+      targetRevision: "93.4.0"
+      helm:
+        releaseName: kube-prometheus-stack
+        valueFiles:
+          - $values/monitoring/values/kube-prometheus-stack.yaml
+    - repoURL: https://github.com/YOUR_ORG/hostel-gitops.git
+      targetRevision: main
+      ref: values
+  ignoreDifferences:
+    - kind: Secret
+      name: hostel-grafana
+      namespace: monitoring
+      jsonPointers: [/data/admin-password]
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    retry: {limit: 5}
+    syncOptions: [PruneLast=true, ServerSideApply=true, RespectIgnoreDifferences=true]

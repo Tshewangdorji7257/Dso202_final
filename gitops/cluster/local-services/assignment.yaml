@@ -1,0 +1,11 @@
+probes:
+  readiness: /readyz
+  liveness: /healthz
+otelEndpoint: ""
+usesDatabase: true
+env:
+  PGHOST: postgres
+  PGDATABASE: hostel
+  PGUSER: svc_assignment
+secretEnv:
+  PGPASSWORD: {name: assignment-db, key: PGPASSWORD}

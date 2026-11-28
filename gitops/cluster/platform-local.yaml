@@ -1,0 +1,11 @@
+stage2:
+  enabled: true
+network:
+  databaseClients:
+    [login, register, user, hostel, category, staff, complaint, priority, assignment, status, notification, feedback, announcement, report, escalate, daily-report]
+  flows:
+    complaint: [user, priority, assignment, status, notification]
+    feedback: [complaint, status]
+cronjobs:
+  command: [node]
+  localScripts: true

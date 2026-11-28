@@ -1,0 +1,4 @@
+cronjobs:
+  image: ghcr.io/hostel-demo/cronjobs:91b0fea
+complaintMetricGrant:
+  enabled: true

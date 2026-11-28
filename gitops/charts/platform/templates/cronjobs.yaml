@@ -1,0 +1,94 @@
+{{- if .Values.stage2.enabled }}
+{{- range $job := list (dict "name" "escalate" "schedule" "*/30 * * * *" "role" "job_escalate") (dict "name" "daily-report" "schedule" "0 20 * * *" "role" "job_daily_report") }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $job.name }}
+spec:
+  schedule: {{ $job.schedule | quote }}
+  timeZone: Asia/Thimphu
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 180
+      template:
+        metadata:
+          labels: {app.kubernetes.io/name: {{ $job.name }}}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          nodeSelector: {hostel.platform/pool: workers}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile: {type: RuntimeDefault}
+          initContainers:
+            - name: wait-for-postgres
+              image: {{ $.Values.cronjobs.image | quote }}
+              imagePullPolicy: IfNotPresent
+              command: [node, -e]
+              args:
+                - |
+                  const net = require('node:net');
+                  async function check() {
+                    for (let i = 0; i < 30; i++) {
+                      const ready = await new Promise(resolve => {
+                        const socket = net.connect(5432, 'postgres');
+                        const finish = result => { socket.destroy(); resolve(result); };
+                        socket.once('connect', () => finish(true));
+                        socket.once('error', () => finish(false));
+                        socket.setTimeout(1000, () => finish(false));
+                      });
+                      if (ready) return;
+                      await new Promise(resolve => setTimeout(resolve, 1000));
+                    }
+                    throw new Error('PostgreSQL did not become reachable');
+                  }
+                  check().catch(error => { console.error(error.message); process.exitCode = 1; });
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 25m, memory: 48Mi}
+                limits: {cpu: 250m, memory: 128Mi}
+          containers:
+            - name: job
+              image: {{ $.Values.cronjobs.image | quote }}
+              imagePullPolicy: IfNotPresent
+              command: {{ $.Values.cronjobs.command | toJson }}
+              args: [{{ if $.Values.cronjobs.localScripts }}{{ printf "%s.js" $job.name | quote }}{{ else }}{{ $job.name | quote }}{{ end }}]
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef: {name: {{ $job.name }}-db, key: DATABASE_URL}
+                {{- if $.Values.cronjobs.localScripts }}
+                - {name: PGHOST, value: postgres}
+                - {name: PGDATABASE, value: hostel}
+                - {name: PGUSER, value: {{ $job.role }}}
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef: {name: {{ $job.name }}-db, key: PGPASSWORD}
+                {{- end }}
+                - {name: ESCALATION_HOURS, value: {{ $.Values.cronjobs.escalationHours | quote }}}
+                - {name: REPORT_TIME_ZONE, value: Asia/Thimphu}
+              securityContext:
+                readOnlyRootFilesystem: true
+                allowPrivilegeEscalation: false
+                capabilities: {drop: [ALL]}
+              resources:
+                requests: {cpu: 25m, memory: 48Mi}
+                limits: {cpu: 250m, memory: 128Mi}
+              volumeMounts:
+                - {name: tmp, mountPath: /tmp}
+          volumes:
+            - name: tmp
+              emptyDir: {sizeLimit: 64Mi}
+{{- end }}
+{{- end }}

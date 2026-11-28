@@ -1,0 +1,6 @@
+name: status
+image:
+  repository: ghcr.io/hostel-demo/status
+  tag: "91b0fea"
+replicas: 2
+usesDatabase: true

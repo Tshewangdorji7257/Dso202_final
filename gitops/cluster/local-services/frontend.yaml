@@ -1,0 +1,6 @@
+probes:
+  readiness: /readyz
+  liveness: /healthz
+otelEndpoint: ""
+env:
+  GATEWAY_URL: http://api-gateway:3000

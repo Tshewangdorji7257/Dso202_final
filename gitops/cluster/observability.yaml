@@ -1,0 +1,6 @@
+otelEndpoint: http://otel-collector.monitoring:4318
+env:
+  OTEL_TRACES_SAMPLER: parentbased_traceidratio
+  OTEL_TRACES_SAMPLER_ARG: "0.25"
+serviceMonitor:
+  enabled: true

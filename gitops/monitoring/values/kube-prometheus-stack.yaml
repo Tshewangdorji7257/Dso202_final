@@ -1,0 +1,90 @@
+defaultRules:
+  create: false
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeEtcd: {enabled: false}
+kubeProxy: {enabled: false}
+grafana:
+  fullnameOverride: hostel-grafana
+  defaultDashboardsEnabled: false
+  testFramework: {enabled: false}
+  resources:
+    requests: {cpu: 50m, memory: 128Mi}
+    limits: {cpu: 400m, memory: 320Mi}
+  sidecar:
+    resources:
+      requests: {cpu: 15m, memory: 32Mi}
+      limits: {cpu: 100m, memory: 96Mi}
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: monitoring
+    datasources:
+      enabled: true
+      defaultDatasourceEnabled: true
+      uid: prometheus
+      label: grafana_datasource
+      labelValue: "1"
+      searchNamespace: monitoring
+prometheusOperator:
+  prometheusConfigReloader:
+    resources:
+      requests: {cpu: 10m, memory: 24Mi}
+      limits: {cpu: 80m, memory: 64Mi}
+  admissionWebhooks:
+    enabled: false
+  resources:
+    requests: {cpu: 30m, memory: 64Mi}
+    limits: {cpu: 200m, memory: 192Mi}
+prometheus:
+  prometheusSpec:
+    replicas: 1
+    retention: 12h
+    retentionSize: 1400MB
+    scrapeInterval: 30s
+    evaluationInterval: 30s
+    serviceMonitorSelectorNilUsesHelmValues: false
+    serviceMonitorNamespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: [hostel, monitoring]
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: 600m, memory: 640Mi}
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests: {storage: 2Gi}
+alertmanager:
+  config:
+    route:
+      receiver: "null"
+    receivers:
+      - name: "null"
+  alertmanagerSpec:
+    replicas: 1
+    retention: 24h
+    resources:
+      requests: {cpu: 20m, memory: 48Mi}
+      limits: {cpu: 150m, memory: 128Mi}
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests: {storage: 256Mi}
+kube-state-metrics:
+  resources:
+    requests: {cpu: 25m, memory: 48Mi}
+    limits: {cpu: 150m, memory: 128Mi}
+prometheus-node-exporter:
+  resources:
+    requests: {cpu: 15m, memory: 24Mi}
+    limits: {cpu: 100m, memory: 64Mi}

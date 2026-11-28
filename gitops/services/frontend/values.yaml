@@ -1,0 +1,6 @@
+name: frontend
+image:
+  repository: ghcr.io/hostel-demo/frontend
+  tag: "91b0fea"
+replicas: 2
+usesDatabase: false

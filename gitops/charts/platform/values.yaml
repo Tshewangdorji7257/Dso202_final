@@ -1,0 +1,34 @@
+postgres:
+  image: public.ecr.aws/docker/library/postgres:16.16-alpine
+  secret: postgres-bootstrap
+  storageClass: local-path
+  size: 1Gi
+  initSQL: ""
+
+stage2:
+  enabled: false
+
+ingress:
+  rateLimit: {average: 300, burst: 600}
+
+network:
+  databaseClients:
+    [login, register, user, hostel, category, staff, complaint, priority, status, notification, feedback, announcement, report, escalate, daily-report]
+  flows:
+    frontend: [api-gateway]
+    api-gateway: [login, register, user, hostel, category, staff, complaint, priority, assignment, status, notification, feedback, announcement, report]
+    complaint: [priority, assignment, status, notification]
+    assignment: [category, staff]
+    feedback: [status]
+
+cronjobs:
+  image: ghcr.io/hostel-demo/cronjobs:91b0fea
+  command: [node, run.js]
+  localScripts: false
+  escalationHours: "24"
+
+sealedSecrets:
+  items: {}
+
+complaintMetricGrant:
+  enabled: false

@@ -1,0 +1,6 @@
+name: assignment
+image:
+  repository: ghcr.io/hostel-demo/assignment
+  tag: "91b0fea"
+replicas: 1
+usesDatabase: false

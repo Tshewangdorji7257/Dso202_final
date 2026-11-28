@@ -1,0 +1,29 @@
+name: microservice
+image:
+  repository: ghcr.io/hostel-demo/microservice
+  tag: "91b0fea"
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+replicas: 2
+port: 3000
+usesDatabase: true
+jwtSecret: hostel-jwt
+databaseSecret: ""
+env: {}
+secretEnv: {}
+probes:
+  readiness: /ready
+  liveness: /health
+otelEndpoint: http://otel-collector.monitoring:4318
+resources:
+  requests: {cpu: 25m, memory: 64Mi}
+  limits: {cpu: 500m, memory: 192Mi}
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 4
+  cpuTarget: 70
+  customMetric: {}
+serviceMonitor:
+  enabled: false
+ingress: false

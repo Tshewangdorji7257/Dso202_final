@@ -1,0 +1,6 @@
+name: category
+image:
+  repository: ghcr.io/hostel-demo/category
+  tag: "91b0fea"
+replicas: 1
+usesDatabase: true

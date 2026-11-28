@@ -1,0 +1,72 @@
+{
+  "uid": "hostel-autoscaling",
+  "title": "Autoscaling",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "tags": [
+    "hostel"
+  ],
+  "refresh": "15s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Complaint request rate and replicas",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "targets": [
+        {
+          "expr": "sum(hostel:http_responses:rate5m{service=\"complaint\",demo!=\"true\"})",
+          "refId": "A",
+          "legendFormat": "Requests/s"
+        },
+        {
+          "expr": "kube_deployment_status_replicas_ready{namespace=\"hostel\",deployment=\"complaint\"}",
+          "refId": "B",
+          "legendFormat": "Ready replicas"
+        },
+        {
+          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"hostel\",horizontalpodautoscaler=\"complaint\",demo!=\"true\"}",
+          "refId": "C",
+          "legendFormat": "Desired replicas"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/replicas$/"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 13
+      }
+    }
+  ]
+}

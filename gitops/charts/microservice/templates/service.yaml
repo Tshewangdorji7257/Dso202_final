@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.name }}
+  labels:
+    {{- include "microservice.selector" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "microservice.selector" . | nindent 4 }}
+  ports:
+    - {name: http, port: {{ .Values.port }}, targetPort: http}

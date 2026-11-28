@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: prometheus-community-oci
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+  annotations:
+    argocd.argoproj.io/sync-wave: "-4"
+stringData:
+  type: helm
+  url: ghcr.io/prometheus-community/charts
+  enableOCI: "true"

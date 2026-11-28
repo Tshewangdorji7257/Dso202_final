@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: hostel-prometheus-adapter
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  sources:
+    - repoURL: ghcr.io/prometheus-community/charts
+      chart: prometheus-adapter
+      targetRevision: "5.3.0"
+      helm:
+        releaseName: prometheus-adapter
+        valueFiles:
+          - $values/monitoring/values/prometheus-adapter.yaml
+    - repoURL: https://github.com/YOUR_ORG/hostel-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated: {prune: true, selfHeal: true}
+    retry: {limit: 5}
+    syncOptions: [PruneLast=true]

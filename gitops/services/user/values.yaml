@@ -1,0 +1,6 @@
+name: user
+image:
+  repository: ghcr.io/hostel-demo/user
+  tag: "91b0fea"
+replicas: 2
+usesDatabase: true

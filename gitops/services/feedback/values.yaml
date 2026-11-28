@@ -1,0 +1,6 @@
+name: feedback
+image:
+  repository: ghcr.io/hostel-demo/feedback
+  tag: "91b0fea"
+replicas: 1
+usesDatabase: true

@@ -1,0 +1,6 @@
+name: report
+image:
+  repository: ghcr.io/hostel-demo/report
+  tag: "91b0fea"
+replicas: 1
+usesDatabase: true

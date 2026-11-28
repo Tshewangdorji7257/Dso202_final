@@ -1,0 +1,6 @@
+name: hostel
+image:
+  repository: ghcr.io/hostel-demo/hostel
+  tag: "91b0fea"
+replicas: 1
+usesDatabase: true

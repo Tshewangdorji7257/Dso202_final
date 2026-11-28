@@ -1,0 +1,81 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: hostel
+  namespace: monitoring
+spec:
+  groups:
+    - name: hostel-request-rates
+      interval: 15s
+      rules:
+        - record: hostel:http_responses:rate5m
+          expr: |
+            sum by (namespace, service, status, demo) (
+              rate(http_requests_total{namespace="hostel",route!~"/(healthz?|readyz?|metrics)/?"}[5m])
+              or
+              rate(http_request_duration_seconds_count{namespace="hostel",route!~"/(healthz?|readyz?|metrics)/?"}[5m])
+            )
+        - record: hostel:http_responses:rate1h
+          expr: |
+            sum by (namespace, service, status, demo) (
+              rate(http_requests_total{namespace="hostel",route!~"/(healthz?|readyz?|metrics)/?"}[1h])
+              or
+              rate(http_request_duration_seconds_count{namespace="hostel",route!~"/(healthz?|readyz?|metrics)/?"}[1h])
+            )
+        - record: hostel:http_error_ratio:ratio5m
+          expr: |
+            (
+              sum by (namespace, service, demo) (hostel:http_responses:rate5m{status=~"5.."})
+              or 0 * sum by (namespace, service, demo) (hostel:http_responses:rate5m)
+            ) / clamp_min(sum by (namespace, service, demo) (hostel:http_responses:rate5m), 1e-9)
+        - record: hostel:http_error_ratio:ratio1h
+          expr: |
+            (
+              sum by (namespace, service, demo) (hostel:http_responses:rate1h{status=~"5.."})
+              or 0 * sum by (namespace, service, demo) (hostel:http_responses:rate1h)
+            ) / clamp_min(sum by (namespace, service, demo) (hostel:http_responses:rate1h), 1e-9)
+    - name: hostel-alerts
+      interval: 15s
+      rules:
+        - alert: PossibleOutage
+          expr: |
+            sum by (namespace, block, category, demo) (
+              increase(complaints_created_total{namespace="hostel",block!="unknown"}[5m])
+            ) >= 5
+          labels: {severity: warning}
+          annotations:
+            summary: 'Burst of complaints for block {{ $labels.block }} and category {{ $labels.category }}'
+        - alert: HighErrorRate
+          expr: hostel:http_error_ratio:ratio5m > 0.05
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: 'HTTP 5xx rate above 5% for {{ $labels.service }}'
+        - alert: PodRestarting
+          expr: |
+            sum by (namespace, pod, container, demo) (
+              increase(kube_pod_container_status_restarts_total{namespace="hostel"}[5m])
+            ) >= 2
+          labels: {severity: warning}
+          annotations:
+            summary: 'Container {{ $labels.container }} restarted twice in {{ $labels.pod }}'
+        - alert: HPAAtMaximum
+          expr: |
+            max by (namespace, horizontalpodautoscaler, demo) (
+              kube_horizontalpodautoscaler_status_current_replicas{namespace="hostel"}
+            ) >= max by (namespace, horizontalpodautoscaler, demo) (
+              kube_horizontalpodautoscaler_spec_max_replicas{namespace="hostel"}
+            )
+          for: 2m
+          labels: {severity: warning}
+          annotations:
+            summary: 'HPA {{ $labels.horizontalpodautoscaler }} is at its replica ceiling'
+        - alert: SLOBurn
+          expr: |
+            (hostel:http_error_ratio:ratio5m{service="frontend"} > 14.4 * 0.01)
+            and
+            (hostel:http_error_ratio:ratio1h{service="frontend"} > 14.4 * 0.01)
+          for: 2m
+          labels: {severity: critical}
+          annotations:
+            summary: 'Frontend is burning its 99% success SLO error budget'

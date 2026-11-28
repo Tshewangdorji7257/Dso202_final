@@ -1,0 +1,43 @@
+{{- if .Values.complaintMetricGrant.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: complaint-metric-grant
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 4
+  activeDeadlineSeconds: 180
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: complaint-metric-grant}
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: grant
+          image: {{ .Values.postgres.image | quote }}
+          envFrom:
+            - secretRef: {name: {{ .Values.postgres.secret }}}
+          env:
+            - {name: PGCONNECT_TIMEOUT, value: "5"}
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              export PGPASSWORD="$POSTGRES_PASSWORD"
+              exec psql -X -v ON_ERROR_STOP=1 -h postgres -U "$POSTGRES_USER" -d "$POSTGRES_DB"                 -c 'GRANT SELECT (id, block_id) ON rooms TO svc_complaint;'
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 15m, memory: 24Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+{{- end }}

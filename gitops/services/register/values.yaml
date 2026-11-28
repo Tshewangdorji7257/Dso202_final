@@ -1,0 +1,6 @@
+name: register
+image:
+  repository: ghcr.io/hostel-demo/register
+  tag: "91b0fea"
+replicas: 2
+usesDatabase: true

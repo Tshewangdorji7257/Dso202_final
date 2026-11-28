@@ -1,0 +1,51 @@
+controller:
+  type: deployment
+  replicas: 1
+alloy:
+  resources:
+    requests: {cpu: 30m, memory: 64Mi}
+    limits: {cpu: 250m, memory: 192Mi}
+  configMap:
+    content: |
+      discovery.kubernetes "hostel" {
+        role = "pod"
+        namespaces {
+          names = ["hostel"]
+        }
+      }
+
+      discovery.relabel "hostel" {
+        targets = discovery.kubernetes.hostel.targets
+
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          target_label = "service"
+        }
+      }
+
+      loki.source.kubernetes "hostel" {
+        targets = discovery.relabel.hostel.output
+        forward_to = [loki.write.hostel.receiver]
+      }
+
+      loki.write "hostel" {
+        endpoint {
+          url = "http://loki.monitoring.svc:3100/loki/api/v1/push"
+        }
+      }
+configReloader:
+  resources:
+    requests: {cpu: 10m, memory: 32Mi}
+    limits: {cpu: 80m, memory: 96Mi}

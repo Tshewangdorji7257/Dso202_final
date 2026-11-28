@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hostel-alert-demo
+  namespace: monitoring
+data:
+  exporter.js: |
+    const http = require('node:http');
+    const start = Date.now();
+    http.createServer((_, res) => {
+      const seconds = Math.floor((Date.now() - start) / 1000);
+      const labels = 'namespace="hostel",demo="true"';
+      res.setHeader('Content-Type', 'text/plain; version=0.0.4');
+      res.end([
+        '# TYPE complaints_created_total counter',
+        `complaints_created_total{${labels},block="demo",category="demo"} ${Math.floor(seconds / 5)}`,
+        '# TYPE http_requests_total counter',
+        `http_requests_total{${labels},service="frontend",pod="stage6-demo",route="/api/complaints",method="POST",status="201"} ${seconds * 4}`,
+        `http_requests_total{${labels},service="frontend",pod="stage6-demo",route="/api/complaints",method="POST",status="500"} ${seconds}`,
+        '# TYPE kube_pod_container_status_restarts_total counter',
+        `kube_pod_container_status_restarts_total{${labels},pod="stage6-demo",container="demo"} ${Math.floor(seconds / 20)}`,
+        `kube_horizontalpodautoscaler_status_current_replicas{${labels},horizontalpodautoscaler="stage6-demo"} 8`,
+        `kube_horizontalpodautoscaler_spec_max_replicas{${labels},horizontalpodautoscaler="stage6-demo"} 8`,
+        ''
+      ].join('\n'));
+    }).listen(3000);
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hostel-alert-demo
+  namespace: monitoring
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: hostel-alert-demo}
+  template:
+    metadata:
+      labels: {app: hostel-alert-demo}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: exporter
+          image: public.ecr.aws/docker/library/node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+          command: [node, /demo/exporter.js]
+          ports:
+            - {name: metrics, containerPort: 3000}
+          securityContext:
+            runAsUser: 1000
+            runAsNonRoot: true
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 75m, memory: 96Mi}
+          volumeMounts:
+            - {name: config, mountPath: /demo, readOnly: true}
+      volumes:
+        - name: config
+          configMap: {name: hostel-alert-demo}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hostel-alert-demo
+  namespace: monitoring
+  labels: {app: hostel-alert-demo}
+spec:
+  selector: {app: hostel-alert-demo}
+  ports:
+    - {name: metrics, port: 3000, targetPort: metrics}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: hostel-alert-demo
+  namespace: monitoring
+spec:
+  selector:
+    matchLabels: {app: hostel-alert-demo}
+  endpoints:
+    - {port: metrics, interval: 15s, honorLabels: true}

@@ -1,0 +1,6 @@
+name: priority
+image:
+  repository: ghcr.io/hostel-demo/priority
+  tag: "91b0fea"
+replicas: 1
+usesDatabase: true

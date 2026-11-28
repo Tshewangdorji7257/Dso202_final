@@ -1,0 +1,51 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: hostel-services
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  goTemplate: true
+  goTemplateOptions: [missingkey=error]
+  generators:
+    - git:
+        repoURL: https://github.com/YOUR_ORG/hostel-gitops.git
+        revision: main
+        directories:
+          - path: services/*
+  template:
+    metadata:
+      name: '{{ .path.basename }}'
+      labels:
+        app.kubernetes.io/part-of: hostel-services
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/YOUR_ORG/hostel-gitops.git
+        targetRevision: main
+        path: charts/microservice
+        helm:
+          releaseName: '{{ .path.basename }}'
+          valueFiles:
+            - '../../{{ .path.path }}/values.yaml'
+            - '../../cluster/local-services/{{ .path.basename }}.yaml'
+            - '../../cluster/observability.yaml'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: hostel
+      syncPolicy:
+        automated: {prune: true, selfHeal: true}
+        retry: {limit: 5}
+        syncOptions: [PruneLast=true, SkipDryRunOnMissingResource=true, RespectIgnoreDifferences=true]
+  templatePatch: |
+    {{- if has .path.basename (list "complaint" "notification" "api-gateway" "announcement") }}
+    spec:
+      ignoreDifferences:
+        - group: apps
+          kind: Deployment
+          name: {{ .path.basename }}
+          jsonPointers: [/spec/replicas]
+    {{- else }}
+    {}
+    {{- end }}

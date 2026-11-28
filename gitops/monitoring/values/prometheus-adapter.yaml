@@ -1,0 +1,31 @@
+replicas: 1
+prometheus:
+  url: http://kube-prometheus-stack-prometheus.monitoring.svc
+  port: 9090
+metricsRelistInterval: 30s
+extraArguments:
+  - --metrics-max-age=2m
+resources:
+  requests: {cpu: 25m, memory: 64Mi}
+  limits: {cpu: 200m, memory: 160Mi}
+rules:
+  default: false
+  custom:
+    - seriesQuery: 'up{namespace="hostel",pod!="",service!=""}'
+      resources:
+        overrides:
+          namespace: {resource: namespace}
+          pod: {resource: pod}
+      name:
+        matches: '^up$'
+        as: http_requests_per_second
+      metricsQuery: |
+        sum by (<<.GroupBy>>) (
+          rate(http_requests_total{<<.LabelMatchers>>,route!~"/(healthz?|readyz?|metrics)/?"}[1m])
+        )
+        or on (<<.GroupBy>>)
+        sum by (<<.GroupBy>>) (
+          rate(http_request_duration_seconds_count{<<.LabelMatchers>>,route!~"/(healthz?|readyz?|metrics)/?"}[1m])
+        )
+        or on (<<.GroupBy>>)
+        (0 * max by (<<.GroupBy>>) (up{<<.LabelMatchers>>,service!=""} == 1))
