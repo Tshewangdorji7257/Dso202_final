@@ -166,12 +166,21 @@ The automatic rollout proof above uses the local GitOps repository. For a separa
 
 ## Stage 4 · metrics, logs, and traces
 
-Start with the Stage 3 Argo CD bootstrap and a reachable `k3d-hostel` cluster. Commit the Stage 4 GitOps files to the repository Argo CD tracks and push them to `main`. For the local Stage 3 demo, add the observability values file before the Stage 3 values file in the ApplicationSet and change the monitoring parent include from `sealed-secrets.yaml` to `*.yaml` in the demo worktree before pushing.
+Use the GitOps worktree printed by the Stage 3 bootstrap. In `argocd/monitoring.yaml`, set the monitoring Application's directory filter to:
+
+```yaml
+include: '{sealed-secrets.yaml,prometheus-oci-repo.yaml,kube-prometheus-stack.yaml,loki.yaml,alloy.yaml,otel-collector.yaml,jaeger.yaml,datasources.yaml}'
+```
+
+In `argocd/appset.yaml`, insert `../../cluster/observability.yaml` immediately before `../../cluster/stage3-services.yaml` in the Helm values list. The final values file keeps autoscaling disabled for Stage 4.
 
 ```bash
-kubectl --context k3d-hostel -n argocd get applications -w
+git -C "$GITOPS_WORKTREE" add argocd/monitoring.yaml argocd/appset.yaml
+git -C "$GITOPS_WORKTREE" commit -m 'Enable Stage 4 monitoring and tracing'
+git -C "$GITOPS_WORKTREE" push origin main
+kubectl --context k3d-hostel -n argocd get applications
 kubectl --context k3d-hostel -n monitoring get pods,pvc,svc -o wide
-HOSTEL_BASE_URL=http://127.0.0.1:18082 ./cluster/verify-stage4.sh
+HOSTEL_BASE_URL="http://$(docker port k3d-hostel-serverlb 80/tcp)" bash cluster/verify-stage4.sh
 ```
 
 Use the application's actual Traefik port. The verifier checks the 16 service scrape targets, a recent frontend log in Loki, Grafana health, and a sampled request that spans frontend, gateway, and category in Jaeger. The log check expects a frontend log in the last 24 hours. A fresh rollout emits startup logs.

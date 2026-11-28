@@ -13,8 +13,8 @@ grafana:
     limits: {cpu: 400m, memory: 320Mi}
   sidecar:
     resources:
-      requests: {cpu: 15m, memory: 32Mi}
-      limits: {cpu: 100m, memory: 96Mi}
+      requests: {cpu: 15m, memory: 48Mi}
+      limits: {cpu: 100m, memory: 192Mi}
     dashboards:
       enabled: true
       label: grafana_dashboard
@@ -28,6 +28,7 @@ grafana:
       labelValue: "1"
       searchNamespace: monitoring
 prometheusOperator:
+  tls: {enabled: false}
   prometheusConfigReloader:
     resources:
       requests: {cpu: 10m, memory: 24Mi}
