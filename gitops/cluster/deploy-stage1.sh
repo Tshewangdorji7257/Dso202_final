@@ -31,7 +31,19 @@ if ! docker image inspect "$postgres" >/dev/null 2>&1; then
     docker pull "$postgres"
   fi
 fi
-k3d image import -c hostel "${images[@]}"
+if command -v cygpath >/dev/null 2>&1; then
+  (
+    archive=$(mktemp)
+    trap 'rm -f "$archive"' EXIT
+    platform=$(docker version --format 'linux/{{.Server.Arch}}')
+    docker image save --platform "$platform" -o "$(cygpath -w "$archive")" "${images[@]}"
+    for node in k3d-hostel-server-0 k3d-hostel-agent-0 k3d-hostel-agent-1; do
+      docker exec -i "$node" ctr -n k8s.io images import --platform "$platform" - < "$archive"
+    done
+  )
+else
+  k3d image import -c hostel "${images[@]}"
+fi
 
 if ! k get secret hostel-jwt >/dev/null 2>&1; then
   printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: hostel-jwt\nstringData:\n  JWT_SECRET: "%s"\n' \
