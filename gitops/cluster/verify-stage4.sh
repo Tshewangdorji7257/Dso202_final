@@ -34,6 +34,12 @@ for i in $(seq 1 30); do
   sleep 4
 done
 
+for service in frontend api-gateway category; do
+  k -n hostel wait --for=jsonpath='{.data.OTEL_EXPORTER_OTLP_ENDPOINT}'=http://otel-collector.monitoring:4318 \
+    "configmap/$service-config" --timeout=180s
+  k -n hostel rollout status "deployment/$service" --timeout=180s
+done
+
 trace_id=$(openssl rand -hex 16)
 curl -fsS --max-time 12 -H "traceparent: 00-$trace_id-$(openssl rand -hex 8)-01" "$base/api/categories" >/dev/null
 for i in $(seq 1 36); do
