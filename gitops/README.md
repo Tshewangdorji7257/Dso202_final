@@ -210,7 +210,7 @@ Prometheus retains up to 12 hours and caps stored blocks at 1,400 MB on a 2 GiB 
 
 ## Stage 5 · request-rate autoscaling
 
-This stage adds Prometheus Adapter 5.3.0 and enables the HPAs below. Push the GitOps changes to Argo CD's tracked branch after Stage 4 is scraping the services. The adapter uses the existing public Prometheus-community OCI repository registration.
+This stage adds Prometheus Adapter 5.3.0 and enables the HPAs below. In the Stage 4 GitOps worktree, add `prometheus-adapter.yaml` to the directory include list in `argocd/monitoring.yaml` and remove the `../../cluster/stage3-services.yaml` entry from the Helm values list in `argocd/appset.yaml`. Commit both files and push them to the local GitOps branch tracked by Argo CD.
 
 | Service | Replicas | Target |
 | --- | --- | --- |
@@ -227,7 +227,7 @@ Prometheus Adapter discovers scraped pods from `up` and calculates a one-minute 
 kubectl --context k3d-hostel -n monitoring rollout status deployment/prometheus-adapter --timeout=180s
 kubectl --context k3d-hostel wait --for=condition=Available \
   apiservice/v1beta1.custom.metrics.k8s.io --timeout=120s
-kubectl --context k3d-hostel get --raw \
+MSYS2_ARG_CONV_EXCL=/apis/ kubectl --context k3d-hostel get --raw \
   '/apis/custom.metrics.k8s.io/v1beta1/namespaces/hostel/pods/*/http_requests_per_second' |
   jq -r '.items[] | [.describedObject.name, .value] | @tsv'
 kubectl --context k3d-hostel -n hostel get hpa
@@ -246,13 +246,13 @@ kubectl --context k3d-hostel -n hostel get hpa,pods -w
 In another terminal, wait for two ready complaint replicas and run:
 
 ```bash
-HOSTEL_BASE_URL=http://127.0.0.1:18082 ./cluster/verify-stage5.sh
+HOSTEL_BASE_URL="http://$(docker port k3d-hostel-serverlb 80/tcp)" bash cluster/verify-stage5.sh
 ```
 
 Use port 8080 for a cluster with the default port mapping. The script starts the k6 surge, checks that complaint reaches eight ready replicas within 120 seconds, and requires the k6 failure rate to stay under 1%. To run the load script alone:
 
 ```bash
-k6 run -e BASE_URL=http://127.0.0.1:18082 k6/load.js
+k6 run -e BASE_URL="http://$(docker port k3d-hostel-serverlb 80/tcp)" k6/load.js
 ```
 
 The scenario signs in once and ramps to 80 virtual users in 30 seconds. It holds for 2m30s and ramps down in 20 seconds. Use a demo dataset because it creates complaints. `SURGE_VUS`, `THINK_TIME`, `RAMP_UP`, `SURGE_HOLD`, and `RAMP_DOWN` are configurable k6 environment values.
