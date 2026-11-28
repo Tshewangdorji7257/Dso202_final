@@ -59,6 +59,8 @@ jobs:
       contents: read
       packages: write
     strategy:
+      fail-fast: false
+      max-parallel: 3
       matrix:
         service: ${{ fromJSON(needs.test.outputs.services) }}
     steps:
@@ -68,13 +70,14 @@ jobs:
           SERVICE: ${{ matrix.service }}
           IMAGE_TAG: ${{ needs.test.outputs.tag }}
           GHCR_ORG: ${{ vars.GHCR_ORG || github.repository_owner }}
+          NODE_IMAGE: docker.io/library/node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           image="ghcr.io/${GHCR_ORG,,}/$SERVICE:$IMAGE_TAG"
           printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           if [[ "$SERVICE" == cronjobs ]]; then
-            docker build -f cronjobs/Dockerfile -t "$image" .
+            docker build --build-arg "NODE_IMAGE=$NODE_IMAGE" -f cronjobs/Dockerfile -t "$image" .
           else
-            docker build --build-arg "SVC=$SERVICE" -t "$image" .
+            docker build --build-arg "NODE_IMAGE=$NODE_IMAGE" --build-arg "SVC=$SERVICE" -t "$image" .
           fi
           docker push "$image"

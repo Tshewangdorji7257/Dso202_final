@@ -166,7 +166,7 @@ The automatic rollout proof above uses the local GitOps repository. For a separa
 
 ## Stage 4 · metrics, logs, and traces
 
-Start with the Stage 3 Argo CD bootstrap and a reachable `k3d-hostel` cluster. Commit the Stage 4 GitOps files to the repository Argo CD tracks and push them to `main`. For the local Stage 3 demo, restore the observability values file in the ApplicationSet and change the monitoring parent include from `sealed-secrets.yaml` to `*.yaml` in the demo worktree before pushing.
+Start with the Stage 3 Argo CD bootstrap and a reachable `k3d-hostel` cluster. Commit the Stage 4 GitOps files to the repository Argo CD tracks and push them to `main`. For the local Stage 3 demo, add the observability values file before the Stage 3 values file in the ApplicationSet and change the monitoring parent include from `sealed-secrets.yaml` to `*.yaml` in the demo worktree before pushing.
 
 ```bash
 kubectl --context k3d-hostel -n argocd get applications -w

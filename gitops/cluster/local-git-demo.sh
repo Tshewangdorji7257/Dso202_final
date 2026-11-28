@@ -38,7 +38,12 @@ tag=${HOSTEL_IMAGE_TAG:-$(git -C "$root/../hostel-complaint-system" rev-parse --
 services=$(for values in "$root"/services/*/values.yaml; do basename "$(dirname "$values")"; done | jq -R . | jq -sc '. + ["cronjobs"]')
 CHANGED_IMAGES="$services" GHCR_ORG=hostel-demo IMAGE_TAG="$tag" \
   "$python_command" "$root/../hostel-complaint-system/ci/update-gitops.py" "$demo/worktree"
-sed -i "/cluster\/observability.yaml/d" "$demo/worktree/argocd/appset.yaml"
+cat > "$demo/worktree/cluster/stage3-services.yaml" <<'YAML'
+autoscaling:
+  enabled: false
+YAML
+sed -i 's@cluster/observability.yaml@cluster/stage3-services.yaml@' "$demo/worktree/argocd/appset.yaml"
+sed -i '/^complaintMetricGrant:/,+1 s/enabled: true/enabled: false/' "$demo/worktree/cluster/gitops-platform.yaml"
 sed -i "s/include: '\*.yaml'/include: 'sealed-secrets.yaml'/" "$demo/worktree/argocd/monitoring.yaml"
 for i in $(seq 1 20); do
   [[ ! -s $demo/port ]] || break
