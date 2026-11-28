@@ -1,0 +1,80 @@
+name: Test and publish hostel images
+
+on:
+  push:
+    branches: [main]
+    paths: ['hostel-complaint-system/**', '.github/workflows/publish.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: hostel-publish-main
+  cancel-in-progress: false
+permissions:
+  contents: read
+
+jobs:
+  test:
+    defaults:
+      run:
+        working-directory: hostel-complaint-system
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      services: ${{ steps.changes.outputs.services }}
+      tag: ${{ steps.changes.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with: {fetch-depth: 0}
+      - uses: actions/setup-node@v4.4.0
+        with: {node-version: '22', cache: npm, cache-dependency-path: hostel-complaint-system/tests/package-lock.json}
+      - name: Start integration stack
+        env:
+          COMPOSE_PARALLEL_LIMIT: 4
+        run: docker compose up --build --wait --wait-timeout 240
+      - name: Run tests
+        run: |
+          npm ci --prefix tests
+          npm test --prefix tests
+      - id: changes
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          echo "services=$(python3 ci/changed-services.py "$BEFORE")" >> "$GITHUB_OUTPUT"
+          echo "tag=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Print logs on failure
+        if: failure()
+        run: docker compose logs --tail 100
+      - name: Stop integration stack
+        if: always()
+        run: docker compose down -v
+
+  publish:
+    defaults:
+      run:
+        working-directory: hostel-complaint-system
+    needs: test
+    if: needs.test.outputs.services != '[]'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        service: ${{ fromJSON(needs.test.outputs.services) }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Build and push
+        env:
+          SERVICE: ${{ matrix.service }}
+          IMAGE_TAG: ${{ needs.test.outputs.tag }}
+          GHCR_ORG: ${{ vars.GHCR_ORG || github.repository_owner }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GHCR_ORG,,}/$SERVICE:$IMAGE_TAG"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if [[ "$SERVICE" == cronjobs ]]; then
+            docker build -f cronjobs/Dockerfile -t "$image" .
+          else
+            docker build --build-arg "SVC=$SERVICE" -t "$image" .
+          fi
+          docker push "$image"

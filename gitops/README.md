@@ -136,42 +136,26 @@ kubectl --context k3d-hostel -n argocd rollout status deploy/argocd-applications
 
 ### Local Git proof
 
-This demo needs the same Docker daemon as k3d and a working Stage 2 deployment. It starts a read-only Git HTTP endpoint on the native Docker bridge and seeds a separate GitOps worktree. It uses the imported image tags and live cluster's sealed ciphertext.
+This demo needs the same Docker daemon as k3d and a working Stage 2 deployment. It starts a read-only Git HTTP endpoint on the k3d network and seeds a separate GitOps worktree. On Windows it runs the endpoint in Docker. On Linux it uses Python on the Docker bridge. It uses the imported image tags and live cluster's sealed ciphertext.
 
 ```bash
-export DOCKER_HOST=unix:///var/run/docker.sock
-./cluster/local-git-demo.sh
+# Use the exact tag imported in Stage 2 and the encrypted values for this cluster.
+export HOSTEL_IMAGE_TAG=c7d4ba1
+export HOSTEL_SEALED_VALUES=../.git/hostel-stage2.values.json
+bash cluster/local-git-demo.sh
 ./cluster/verify-stage3.sh
 ./cluster/prove-local-rollout.sh /path/printed/as/GitOps-worktree
 ```
 
 The proof creates a temporary app code commit that changes an image label, builds its login image with `SVC=login`, and imports the image to the workers. Then it pushes the new short-SHA tag to the local GitOps repository. Argo CD handles the Deployment update. The script checks the observed Git commit, exact image, and rollout status without a Kubernetes write after the Git push.
 
-The local server PID and worktree path are printed. Keep the server running while Argo CD tracks this remote. After a reboot, start a new local demo or point the root app at your real Git remote. The ApplicationSet generates 16 Applications. The root first adopts Sealed Secrets through the monitoring parent, then waits for the database and credentials, then applies the ApplicationSet. Monitoring stack services are added in Stage 4.
+The local server identifier and worktree path are printed. Keep the server running while Argo CD tracks this remote. After a reboot, start a new local demo or point the root app at your real Git remote. The ApplicationSet generates 16 Applications. The root first adopts Sealed Secrets through the monitoring parent, then waits for the database and credentials, then applies the ApplicationSet. Monitoring stack services are added in Stage 4.
 
 ### GitHub and GHCR
 
-1. Publish `gitops/` as a separate GitHub repository with a `main` branch. Run `./cluster/configure-argocd-repo.sh https://github.com/YOUR_ORG/hostel-gitops.git`, then commit and push the generated repository URLs. Restrict writes to administrators and the CI bot. For a private repository, register its read credential with Argo CD before applying the root Application.
-2. In the existing application repository, set Actions variable `GITOPS_REPOSITORY` to `YOUR_ORG/hostel-gitops` and secret `GITOPS_BOT_TOKEN` to a bot credential with Contents write access to that repository. Set `GHCR_ORG` if packages should use a different authorized organization. Set GHCR packages public or configure namespace image-pull credentials for private packages before syncing them.
-3. Commit the application repo's `Dockerfile`, `ci/` scripts, and `.github/workflows/publish.yml`. Run the workflow with `workflow_dispatch` for the first full publish. Later pushes compare against the last promoted code revision, so skipped or failed runs are covered by the next release. CI runs the integration tests before publishing, then creates one GitOps commit with the published tags.
-4. Apply the health configuration and root app after the Git remote and images are available:
+In this checkout, the root workflows run the application integration tests and publish changed images to GHCR, and lint and render the Helm charts on GitOps pull requests. Dispatch **Test and publish hostel images** from the Actions tab for the first full publish or to recover a missed publish. Use the workflow's short-SHA tags in the GitOps values. If the packages are private, configure image-pull credentials before using them in the cluster.
 
-```bash
-kubectl --context k3d-hostel apply --server-side --field-manager=hostel-gitops -f argocd/wave-health.yaml
-kubectl --context k3d-hostel apply -f argocd/root.yaml
-./cluster/verify-stage3.sh
-```
-
-Push an app change to `main` and look for the resulting bot commit in the GitOps repository. Observe the sync and new pods with read-only commands:
-
-```bash
-kubectl --context k3d-hostel -n argocd get application login -w
-kubectl --context k3d-hostel -n hostel get pods -l app.kubernetes.io/name=login -w
-kubectl --context k3d-hostel -n hostel get deploy login \
-  -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
-```
-
-The GitOps repository's pull-request workflow lints and renders all service configurations and the platform chart without a sibling code checkout. PostgreSQL's chart contains the sanitized seed SQL. Keep it aligned with the application schema when changing that schema.
+The automatic rollout proof above uses the local GitOps repository. For a separate GitOps repository, the application checkout contains a workflow template that can promote image tags using a dedicated bot credential. The root publishing workflow in this monorepo has read-only access to repository contents.
 
 ### Troubleshooting
 
@@ -182,7 +166,7 @@ The GitOps repository's pull-request workflow lints and renders all service conf
 
 ## Stage 4 · metrics, logs, and traces
 
-Start with the Stage 3 Argo CD bootstrap and a reachable `k3d-hostel` cluster. Commit the Stage 4 GitOps files to the repository Argo CD tracks and push them to `main`. For a fresh local proof, `cluster/local-git-demo.sh` creates a worktree containing the current files and configures its Git URL.
+Start with the Stage 3 Argo CD bootstrap and a reachable `k3d-hostel` cluster. Commit the Stage 4 GitOps files to the repository Argo CD tracks and push them to `main`. For the local Stage 3 demo, restore the observability values file in the ApplicationSet and change the monitoring parent include from `sealed-secrets.yaml` to `*.yaml` in the demo worktree before pushing.
 
 ```bash
 kubectl --context k3d-hostel -n argocd get applications -w

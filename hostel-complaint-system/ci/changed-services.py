@@ -12,7 +12,7 @@ if not re.fullmatch(r"[a-f0-9]{7,64}", before) or not before.strip("0") or subpr
     print(json.dumps(sorted(services | {"cronjobs"})))
 else:
     paths = subprocess.check_output(
-        ["git", "diff", "--name-only", "--no-renames", "-z", before, "HEAD"], text=True
+        ["git", "diff", "--name-only", "--no-renames", "--relative", "-z", before, "HEAD", "--", "."], text=True
     ).split("\0")
     changed = set()
     for path in paths:

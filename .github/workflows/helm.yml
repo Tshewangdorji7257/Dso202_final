@@ -1,0 +1,24 @@
+name: Lint and render Helm charts
+
+on:
+  pull_request:
+    paths: ['gitops/**', '.github/workflows/helm.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  helm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4.2.2
+      - name: Install Helm
+        run: |
+          version=v3.19.0
+          archive="helm-$version-linux-amd64.tar.gz"
+          curl -fsSLO "https://get.helm.sh/$archive"
+          curl -fsSLO "https://get.helm.sh/$archive.sha256sum"
+          sha256sum -c "$archive.sha256sum"
+          tar -xzf "$archive"
+          sudo install linux-amd64/helm /usr/local/bin/helm
+      - run: bash gitops/cluster/lint-charts.sh

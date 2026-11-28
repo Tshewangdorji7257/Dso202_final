@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
+python_command=python3
+if command -v cygpath >/dev/null 2>&1; then
+  python_command=python
+fi
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 repo=${1:?pass the GitOps clone URL}
-python3 - "$root" "$repo" <<'PY'
+"$python_command" - "$root" "$repo" <<'PY'
 from pathlib import Path
 import re
 from sys import argv
