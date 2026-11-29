@@ -151,6 +151,8 @@ The proof creates a temporary app code commit that changes an image label, build
 
 The local server identifier and worktree path are printed. Keep the server running while Argo CD tracks this remote. After a reboot, start a new local demo or point the root app at your real Git remote. The ApplicationSet generates 16 Applications. The root first adopts Sealed Secrets through the monitoring parent, then waits for the database and credentials, then applies the ApplicationSet. Monitoring stack services are added in Stage 4.
 
+If Docker Desktop restarts and Argo CD reports the old local Git URL, find the current server address with `docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$GITOPS_SERVER"` and the current port with `cat "$GITOPS_WORKTREE/../port"`. From the tracked worktree, run `bash cluster/configure-argocd-repo.sh "http://$ADDRESS:$PORT/hostel-gitops.git"`, commit and push `argocd/` and `monitoring/`, then reapply `argocd/root.yaml`. Use the container name printed by the Stage 3 bootstrap as `GITOPS_SERVER`.
+
 ### GitHub and GHCR
 
 In this checkout, the root workflows run the application integration tests and publish changed images to GHCR, and lint and render the Helm charts on GitOps pull requests. Dispatch **Test and publish hostel images** from the Actions tab for the first full publish or to recover a missed publish. Use the workflow's short-SHA tags in the GitOps values. If the packages are private, configure image-pull credentials before using them in the cluster.
@@ -265,7 +267,7 @@ The scenario signs in once and ramps to 80 virtual users in 30 seconds. It holds
 
 ## Stage 6 · dashboards, alerts, and availability demo
 
-Stage 6 adds six Grafana dashboards under `dashboards/` and the Prometheus rule group under `alerts/`. The root app discovers them through the monitoring parent. Push those GitOps changes first and wait for `hostel-platform`, `hostel-dashboards`, and `hostel-alerts` to sync. The platform runs an idempotent hook granting the complaint role column-level access to room IDs and block IDs. Then publish the complaint counter change using the app CI workflow and wait for the image rollout. Confirm the grant before promoting the image:
+In the tracked Stage 5 GitOps worktree, add `dashboards.yaml` and `alerts.yaml` to the directory include list in `argocd/monitoring.yaml`. Set `complaintMetricGrant.enabled: true` in `cluster/gitops-platform.yaml`, then commit and push both files. Wait for `hostel-platform`, `hostel-dashboards`, and `hostel-alerts` to sync. The platform hook grants the complaint role read access to the ID and block ID columns of `rooms`. The existing application image already includes the counter. Check the grant and deployed resources:
 
 ```bash
 kubectl --context k3d-hostel -n hostel exec postgres-0 -- \
@@ -322,26 +324,37 @@ kubectl --context k3d-hostel -n hostel get hpa,pods -w
 In another terminal, start the load and remove one ready complaint pod:
 
 ```bash
-HOSTEL_BASE_URL=http://127.0.0.1:18082 ./cluster/verify-stage6-ha.sh pod
+HOSTEL_BASE_URL="http://$(docker port k3d-hostel-serverlb 80/tcp)" bash cluster/verify-stage6-ha.sh pod
 ```
 
-Before draining, run `./cluster/prepare-stage6-ha.sh` in the tracked GitOps worktree. Review, commit, and push the temporary replica changes and wait for all application PDBs to show `ALLOWED DISRUPTIONS` of at least one:
+Before draining, run `bash cluster/prepare-stage6-ha.sh "$GITOPS_WORKTREE"` from `gitops/`, where `GITOPS_WORKTREE` points to the tracked worktree. Review, commit, and push the temporary replica changes, then wait for each application PDB to allow at least one disruption.
 
 ```bash
 kubectl --context k3d-hostel -n hostel get pdb
 kubectl --context k3d-hostel get nodes -L hostel.platform/pool
-HOSTEL_BASE_URL=http://127.0.0.1:18082 ./cluster/verify-stage6-ha.sh drain k3d-hostel-agent-1
+SURGE_VUS=40 HOSTEL_BASE_URL="http://$(docker port k3d-hostel-serverlb 80/tcp)" bash cluster/verify-stage6-ha.sh drain k3d-hostel-agent-1
 ```
 
-**Never drain the server node. PostgreSQL and its local volume live there.** The script checks the worker label, control-plane labels, and PostgreSQL placement before draining. It automatically uncordons the worker on exit. Monitoring components with worker-local volumes may be temporarily unavailable during the test. If drains fail for lack of capacity on one worker, reduce the demo surge or free worker capacity first. Revert the temporary replica commit after the test.
+**Never drain the server node. PostgreSQL and its local volume live there.** The script checks the worker label, control-plane labels, and PostgreSQL placement before draining. It automatically uncordons the worker on exit. Monitoring components with worker-local volumes may be temporarily unavailable during the test. Use a worker that leaves a ready Traefik pod in service. This laptop demo uses 40 virtual users for the drain and 80 for pod deletion. If drain scheduling stalls, check remaining worker capacity and PDBs. Revert the temporary replica commit after the test.
 
 Both tests require a successful fault action and a k6 failure rate below 1%. Use port 8080 if your cluster uses its default port mapping.
+
+### Local verification results
+
+Both availability tests passed on the three-node Docker Desktop cluster.
+
+| Test | Peak virtual users | Failed requests | Successful checks |
+| --- | ---: | ---: | ---: |
+| Delete one complaint pod | 80 | 38 of 11,231 (0.33%) | 99.66% |
+| Drain `k3d-hostel-agent-1` | 40 | 29 of 6,791 (0.42%) | 99.57% |
+
+The worker was uncordoned after the drain. The temporary replica increases were then reverted through GitOps.
 
 ### Demo checklist
 
 1. Show the labeled nodes, PostgreSQL's server placement, and its bound PVC.
 2. Open the frontend, sign in as a student, and submit a complaint.
-3. Push a new code image and show the GitOps bot commit, Argo CD sync revision, and new pod.
+3. Run the Stage 3 local rollout proof and show the image tag commit, Argo CD sync revision, and replacement pods. Show the separate successful GitHub Actions publish run.
 4. Show Prometheus scrape targets, a Loki log, and a frontend-to-category Jaeger trace.
 5. Show the custom metrics API and run the Stage 5 surge while watching the four HPAs.
 6. Open all six dashboards and capture the five firing demo alerts.

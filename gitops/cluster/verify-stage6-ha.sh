@@ -43,13 +43,13 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-RAMP_UP=30s SURGE_HOLD=2m30s RAMP_DOWN=20s k6 run -e "BASE_URL=$base" "$root/k6/load.js" &
+RAMP_UP=30s SURGE_HOLD=2m30s RAMP_DOWN=20s k6 run --quiet -e "BASE_URL=$base" "$root/k6/load.js" &
 load_pid=$!
 sleep 45
 kill -0 "$load_pid"
 fault_status=0
 if [[ $mode == pod ]]; then
-  victim=$(k -n hostel get pods -l app.kubernetes.io/name=complaint -o json | jq -er '
+  victim=$(k -n hostel get pods -l app.kubernetes.io/name=complaint -o json | jq -ber '
     [.items[] | select(.metadata.deletionTimestamp == null and any(.status.conditions[]?; .type == "Ready" and .status == "True"))]
     | select(length >= 2) | .[0].metadata.name')
   k -n hostel delete pod "$victim" --wait=false || fault_status=$?

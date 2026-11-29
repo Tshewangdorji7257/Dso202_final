@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-python3 - "$root/services" <<'PY'
+python_command=python3
+if command -v cygpath >/dev/null 2>&1; then
+  python_command=python
+fi
+worktree=${1:-"$root"}
+"$python_command" - "$worktree/services" <<'PY'
 import re
 from pathlib import Path
 from sys import argv
